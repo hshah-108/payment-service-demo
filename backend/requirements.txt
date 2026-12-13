@@ -4,9 +4,8 @@ sqlalchemy==2.0.35
 pydantic==2.9.2
 python-dotenv==1.0.1
 email-validator==2.2.0
-openai
-langchain
-langchain-openai
-langchain-chroma
-chromadb
-scikit-learn
+openai>=1.40.0,<3.0.0
+chromadb>=0.5.0,<2.0.0
+openai>=1.40.0,<3.0.0
+chromadb>=0.5.0,<2.0.0
+

@@ -5,6 +5,8 @@ from app.database import Base, engine
 from app.api.auth_routes import router as auth_router
 from app.api.payment_routes import router as payment_router
 from app.api.transaction_routes import router as transaction_router
+from app.api.assistant_routes import router as assistant_router
+from app.api.assistant_routes import router as assistant_router
 # Import all models before create_all so SQLAlchemy registers their tables.
 from app.models import user, payment, transaction  # noqa: F401
 
@@ -33,6 +35,8 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(payment_router)
 app.include_router(transaction_router)
+app.include_router(assistant_router)
+app.include_router(assistant_router)
 
 @app.get("/")
 def health_check():

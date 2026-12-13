@@ -25,3 +25,9 @@ export const getCurrentUser = () => request("/auth/me");
 export const getPayments = () => request("/payments/");
 export const createPayment = (payload) => request("/payments/", { method: "POST", body: JSON.stringify(payload) });
 export const getTransactions = () => request("/transactions/");
+
+export const getFraudInsights = () => request("/assistant/fraud-insights");
+export const askAssistant = (question) => request("/assistant/chat", { method: "POST", body: JSON.stringify({ question }) });
+
+export const getFraudInsights = () => request("/assistant/fraud-insights");
+export const askAssistant = (question) => request("/assistant/chat", { method: "POST", body: JSON.stringify({ question }) });
