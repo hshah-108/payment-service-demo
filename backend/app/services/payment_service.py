@@ -5,15 +5,13 @@ class PaymentService:
     def __init__(self, repository: PaymentRepository):
         self.repository = repository
 
-    def process_payment(self, payment_data: PaymentCreate):
-        # Idempotency prevents duplicate payments if the same request is retried.
-        existing_payment = self.repository.find_by_idempotency_key(payment_data.idempotency_key)
-        if existing_payment:
-            return existing_payment
-
-        # Simple fraud rule for demo purposes.
+    def process_payment(self, payment_data: PaymentCreate, user_id: int):
+        existing = self.repository.find_by_idempotency_key(payment_data.idempotency_key, user_id)
+        if existing:
+            return existing
+        # Demo-only fraud rule; this is not a real payment processor or fraud model.
         status = "REJECTED" if payment_data.amount > 5000 else "SUCCESS"
-        return self.repository.create(payment_data, status)
+        return self.repository.create_with_transaction(payment_data, status, user_id)
 
-    def get_payments(self):
-        return self.repository.list_all()
+    def get_payments(self, user_id: int):
+        return self.repository.list_for_user(user_id)

@@ -1,37 +1,45 @@
-import { useEffect, useState } from "react";
-import { getPayments } from "./api/paymentApi";
+import { useCallback, useEffect, useState } from "react";
+import { getPayments, getTransactions } from "./api/paymentApi";
 import PaymentForm from "./components/PaymentForm";
 import PaymentList from "./components/PaymentList";
+import TransactionList from "./components/TransactionList";
+import UserDashboard from "./components/UserDashboard";
+import AIAssistant from "./components/AIAssistant";
+import FraudInsights from "./components/FraudInsights";
 import "./style.css";
 
 export default function App() {
   const [payments, setPayments] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [authenticated, setAuthenticated] = useState(false);
   const [error, setError] = useState("");
 
-  const loadPayments = async () => {
+  const loadData = useCallback(async () => {
     try {
-      const data = await getPayments();
-      setPayments(Array.isArray(data) ? data : data?.data || []);
+      const [paymentData, transactionData] = await Promise.all([getPayments(), getTransactions()]);
+      setPayments(paymentData);
+      setTransactions(transactionData);
+      setError("");
     } catch (err) {
-      console.error("Failed to load payments:", err);
-      setError("Backend not connected, but UI is working.");
       setPayments([]);
+      setTransactions([]);
+      setError(err.message || "Please log in to view your payments.");
     }
-  };
-
-  useEffect(() => {
-    loadPayments();
   }, []);
 
-  return (
-    <main>
-      <h1>Simple Payment Service</h1>
-      <p>React frontend → FastAPI backend → SQLite database</p>
+  useEffect(() => { if (authenticated) loadData(); }, [authenticated, loadData]);
 
-      {error && <p style={{ color: "red" }}>{error}</p>}
-
-      <PaymentForm onPaymentCreated={loadPayments} />
+  return <main>
+    <h1>Secure Payment Service Demo</h1>
+    <p>React frontend → FastAPI → Authentication, Payment and Transaction services → SQLite</p>
+    <UserDashboard onAuthChange={(user) => setAuthenticated(Boolean(user))} />
+    {authenticated ? <>
+      {error && <p className="error">{error}</p>}
+      <PaymentForm onPaymentCreated={loadData} />
       <PaymentList payments={payments} />
-    </main>
-  );
+      <TransactionList transactions={transactions} />
+      <FraudInsights />
+      <AIAssistant />
+    </> : <p className="hint">Log in or register to create payments and view your transaction history.</p>}
+  </main>;
 }
