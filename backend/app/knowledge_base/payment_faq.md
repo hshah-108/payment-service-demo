@@ -1,7 +1,8 @@
-# Payment service FAQ
+# Payment FAQ
+A payment can have pending, completed, failed, declined, or rejected status. A pending status means the payment has not reached a final state. A failed or declined status does not by itself establish fraud.
 
-A payment transaction records an amount, sender, receiver, status, and creation time. A payment status such as failed, declined, or rejected means the payment did not complete successfully according to the service record.
+# Payment records
+A transaction record contains the transaction identifier, amount, sender, receiver, status, and creation timestamp. The application should use authenticated user-scoped database queries when presenting transaction history.
 
-Users should review their transaction history and contact the payment provider through an independently verified support channel if they do not recognize a transaction. Never share passwords, one-time passcodes, full card numbers, or authentication tokens with support personnel or an AI assistant.
-
-A transaction being flagged as unusual does not prove fraud. Users should verify whether they recognize the payment before taking action.
+# Disputes and unknown transactions
+If a user does not recognize a transaction, advise them to contact their payment provider through its verified support channel. Do not claim that a transaction is fraudulent based only on an anomaly score.

@@ -4,10 +4,8 @@ import PaymentForm from "./components/PaymentForm";
 import PaymentList from "./components/PaymentList";
 import TransactionList from "./components/TransactionList";
 import UserDashboard from "./components/UserDashboard";
-import FraudInsights from "./components/FraudInsights";
 import AIAssistant from "./components/AIAssistant";
 import FraudInsights from "./components/FraudInsights";
-import AIAssistant from "./components/AIAssistant";
 import "./style.css";
 
 export default function App() {
@@ -40,8 +38,6 @@ export default function App() {
       <PaymentForm onPaymentCreated={loadData} />
       <PaymentList payments={payments} />
       <TransactionList transactions={transactions} />
-      <FraudInsights />
-      <AIAssistant />
       <FraudInsights />
       <AIAssistant />
     </> : <p className="hint">Log in or register to create payments and view your transaction history.</p>}

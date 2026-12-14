@@ -1,37 +1,61 @@
 import os
 from pathlib import Path
-from openai import OpenAI
+from functools import lru_cache
+import chromadb
+from sentence_transformers import SentenceTransformer
 
+BASE_DIR = Path(__file__).resolve().parents[1]
+DOCS_DIR = BASE_DIR / "knowledge_base"
 
-class RAGService:
-    """Small document RAG implementation using OpenAI embeddings and Chroma persistent storage."""
+class LocalEmbeddingFunction:
+    """Local sentence-transformer embeddings; no external embedding API."""
     def __init__(self):
-        self.client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-        import chromadb
-        store = os.getenv("CHROMA_PERSIST_DIRECTORY", "./chroma_data")
-        Path(store).mkdir(parents=True, exist_ok=True)
-        self.collection = chromadb.PersistentClient(path=store).get_or_create_collection("payment_knowledge")
+        self.model = SentenceTransformer(
+            os.getenv("LOCAL_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+        )
 
-    def retrieve(self, question, limit=4):
-        docs_dir = Path(__file__).resolve().parents[1] / "knowledge_base"
-        docs = sorted(docs_dir.glob("*.md"))
-        if not docs:
-            return []
-        # Refresh small knowledge base deterministically; IDs are stable by filename + chunk index.
-        existing = set(self.collection.get(include=[]).get("ids", []))
-        ids, texts, metas = [], [], []
-        for file in docs:
-            content = file.read_text(encoding="utf-8")
-            chunks = [content[i:i+1000] for i in range(0, len(content), 850)]
-            for i, chunk in enumerate(chunks):
-                doc_id = f"{file.name}-{i}"
-                ids.append(doc_id); texts.append(chunk); metas.append({"source": file.name})
-        if ids:
-            embeddings = self.client.embeddings.create(model="text-embedding-3-small", input=texts).data
-            self.collection.upsert(ids=ids, documents=texts, metadatas=metas,
-                                   embeddings=[x.embedding for x in embeddings])
-        query_embedding = self.client.embeddings.create(model="text-embedding-3-small", input=[question]).data[0].embedding
-        result = self.collection.query(query_embeddings=[query_embedding], n_results=min(limit, max(1, self.collection.count())))
-        return [{"text": doc, "source": meta.get("source", "unknown")}
-                for docs, metas in zip(result.get("documents", []), result.get("metadatas", []))
-                for doc, meta in zip(docs, metas)]
+    def __call__(self, input):
+        vectors = self.model.encode(input, normalize_embeddings=True)
+        return vectors.tolist()
+
+    @staticmethod
+    def name():
+        return "local-all-minilm-l6-v2"
+
+@lru_cache(maxsize=1)
+def get_embedder():
+    return LocalEmbeddingFunction()
+
+@lru_cache(maxsize=1)
+def get_collection():
+    persist_dir = os.getenv("CHROMA_PERSIST_DIRECTORY", "./chroma_data")
+    Path(persist_dir).mkdir(parents=True, exist_ok=True)
+    client = chromadb.PersistentClient(path=persist_dir)
+    collection = client.get_or_create_collection(
+        name="payment_knowledge",
+        metadata={"hnsw:space": "cosine"},
+    )
+    if collection.count() == 0:
+        docs, ids, metas = [], [], []
+        for path in sorted(DOCS_DIR.glob("*.md")):
+            text = path.read_text(encoding="utf-8")
+            chunks = [chunk.strip() for chunk in text.split("\n\n") if chunk.strip()]
+            for index, chunk in enumerate(chunks):
+                docs.append(chunk)
+                ids.append(f"{path.stem}-{index}")
+                metas.append({"source": path.name})
+        if docs:
+            embedder = get_embedder()
+            vectors = embedder(docs)
+            collection.add(ids=ids, documents=docs, metadatas=metas, embeddings=vectors)
+    return collection
+
+def retrieve_documents(query: str, n_results: int = 4) -> str:
+    collection = get_collection()
+    if collection.count() == 0:
+        return ""
+    embedder = get_embedder()
+    vector = embedder([query])[0]
+    result = collection.query(query_embeddings=[vector], n_results=min(n_results, collection.count()))
+    documents = result.get("documents", [[]])[0]
+    return "\n\n".join(documents)
